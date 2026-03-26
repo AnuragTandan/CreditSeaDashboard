@@ -1,0 +1,135 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    
+    // ===============================================================
+    // Assumed Data Model
+    // ===============================================================
+    // Collection: users
+    // Document ID: uid
+    // Fields: uid, email, name, role (SuperAdmin, Admin, TL, ATL, Agent, Pending), parentId, team, mobile, dob, joinDate, designation, photoURL, createdAt
+    //
+    // Collection: mobile_to_email
+    // Document ID: mobile
+    // Fields: email
+    //
+    // Collection: performance
+    // Document ID: auto-generated
+    // Fields: agentId, agentName, date, team, att, target, count, inCalls, outCalls, caseType, remarks, atlId
+    //
+    // Collection: tasks
+    // Document ID: auto-generated
+    // Fields: assignedBy, assignedTo, description, status, dueDate, createdAt
+    //
+    // Collection: chatFlows
+    // Document ID: date (YYYY-MM-DD)
+    // Fields: date, unR, unT, asR, asT, yeT, yeR, s7T, s7R
+    // ===============================================================
+
+    // Helper Functions
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function getUserData() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    }
+
+    function isSuperAdmin() {
+      return isAuthenticated() && (
+        (request.auth.token.email == "anuragtandan101@gmail.com") ||
+        (exists(/databases/$(database)/documents/users/$(request.auth.uid)) && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'SuperAdmin')
+      );
+    }
+
+    function isAdmin() {
+      return isAuthenticated() && exists(/databases/$(database)/documents/users/$(request.auth.uid)) && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'Admin';
+    }
+
+    function isTL() {
+      return isAuthenticated() && exists(/databases/$(database)/documents/users/$(request.auth.uid)) && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'TL';
+    }
+
+    function isATL() {
+      return isAuthenticated() && exists(/databases/$(database)/documents/users/$(request.auth.uid)) && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'ATL';
+    }
+
+    function isAgent() {
+      return isAuthenticated() && exists(/databases/$(database)/documents/users/$(request.auth.uid)) && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'Agent';
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    // User Rules
+    match /users/{uid} {
+      allow read: if isAuthenticated() && (
+        isSuperAdmin() || isAdmin() || isTL() || isATL() || isOwner(uid)
+      );
+      allow create: if isAuthenticated() && (
+        isOwner(uid) || isSuperAdmin() || isAdmin()
+      ) && (
+        (request.resource.data.email.toLower() == "anuragtandan101@gmail.com" && request.resource.data.role == 'SuperAdmin') ||
+        (request.resource.data.role == 'Pending') ||
+        (isSuperAdmin() || isAdmin()) // Admins can create users with any role
+      );
+      allow update: if isSuperAdmin() || 
+                    (isAdmin() && resource.data.role != 'SuperAdmin') || 
+                    (isTL() && resource.data.role == 'ATL') || 
+                    (isATL() && resource.data.role == 'Agent') ||
+                    isOwner(uid);
+      allow delete: if isSuperAdmin();
+    }
+
+    // Mobile to Email Mapping (for login)
+    match /mobile_to_email/{mobile} {
+      allow read: if true; // Needed for login lookup before auth
+      allow create: if isAuthenticated();
+      allow update: if isAuthenticated() && (
+        isSuperAdmin() || 
+        (exists(/databases/$(database)/documents/users/$(request.auth.uid)) && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.mobile == mobile) ||
+        (!exists(/databases/$(database)/documents/users/$(request.auth.uid))) // Allow during signup if it was partially created
+      );
+    }
+
+    // Agents Collection (Separate from users for manual entries)
+    match /agents/{agentId} {
+      allow read: if isAuthenticated();
+      allow write: if isSuperAdmin() || isAdmin() || isTL() || isATL();
+    }
+
+    // Performance Rules
+    match /performance/{perfId} {
+      allow read: if isAuthenticated();
+      allow create: if isATL() || isAgent() || isSuperAdmin();
+      allow update: if isATL() || isAgent() || isSuperAdmin() || isTL() || isAdmin();
+      allow delete: if isSuperAdmin();
+    }
+
+    // Task Rules
+    match /tasks/{taskId} {
+      allow read: if isAuthenticated();
+      allow create: if isSuperAdmin() || isAdmin() || isTL() || isATL();
+      allow update: if isAuthenticated() && (request.auth.uid == resource.data.assignedBy || request.auth.uid == resource.data.assignedTo);
+      allow delete: if isSuperAdmin();
+    }
+
+    // ChatFlow Rules
+    match /chatFlows/{flowId} {
+      allow read: if isAuthenticated();
+      allow write: if isSuperAdmin() || isATL() || isTL() || isAdmin();
+    }
+
+    // Settings Rules
+    match /settings/{settingId} {
+      allow read: if isAuthenticated();
+      allow write: if isSuperAdmin() || isAdmin();
+    }
+
+    // Connection Test Rule
+    match /test/{testId} {
+      allow read: if true;
+    }
+  }
+}

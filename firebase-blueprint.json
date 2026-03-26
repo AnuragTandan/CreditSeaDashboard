@@ -1,0 +1,80 @@
+{
+  "entities": {
+    "User": {
+      "title": "User Profile",
+      "description": "User profile with hierarchical role and team information.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "description": "Firebase Auth UID" },
+        "email": { "type": "string", "format": "email", "description": "User email" },
+        "name": { "type": "string", "description": "Full name" },
+        "role": { "type": "string", "enum": ["SuperAdmin", "Admin", "TL", "ATL", "Agent"], "description": "Hierarchical role" },
+        "parentId": { "type": "string", "description": "UID of the person above in the hierarchy" },
+        "team": { "type": "string", "enum": ["Interact", "Mail", "Dialer"], "description": "Team assignment" },
+        "mobile": { "type": "string", "description": "Mobile number" },
+        "joinDate": { "type": "string", "format": "date", "description": "Date of joining" }
+      },
+      "required": ["uid", "email", "name", "role"]
+    },
+    "Performance": {
+      "title": "Performance Record",
+      "description": "Daily performance record for an agent.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "Record ID" },
+        "agentId": { "type": "string", "description": "UID of the agent" },
+        "agentName": { "type": "string", "description": "Name of the agent" },
+        "date": { "type": "string", "format": "date", "description": "Record date" },
+        "team": { "type": "string", "enum": ["Interact", "Mail", "Dialer"], "description": "Team name" },
+        "att": { "type": "string", "enum": ["P", "A"], "description": "Attendance status" },
+        "target": { "type": "number", "description": "Daily target" },
+        "count": { "type": "number", "description": "Total achieved count" },
+        "inCalls": { "type": "number", "description": "Incoming calls (Dialer only)" },
+        "outCalls": { "type": "number", "description": "Outgoing calls (Dialer only)" },
+        "caseType": { "type": "string", "description": "Type of case (Interact/Mail)" },
+        "remarks": { "type": "string", "description": "Remarks for not achieving target" },
+        "atlId": { "type": "string", "description": "UID of the ATL managing the agent" }
+      },
+      "required": ["agentId", "date", "team", "att", "target", "count"]
+    },
+    "Task": {
+      "title": "Task Assignment",
+      "description": "Task assigned between hierarchical levels.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "Task ID" },
+        "assignedBy": { "type": "string", "description": "UID of the assigner" },
+        "assignedTo": { "type": "string", "description": "UID of the assignee" },
+        "description": { "type": "string", "description": "Task description" },
+        "status": { "type": "string", "enum": ["Pending", "In Progress", "Completed"], "description": "Task status" },
+        "dueDate": { "type": "string", "format": "date", "description": "Task due date" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Task creation time" }
+      },
+      "required": ["assignedBy", "assignedTo", "description", "status"]
+    },
+    "ChatFlow": {
+      "title": "Chat Flow Data",
+      "description": "Daily chat flow statistics for the Interact team.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "Flow ID" },
+        "date": { "type": "string", "format": "date", "description": "Flow date" },
+        "unR": { "type": "number", "description": "Unassigned Unread" },
+        "unT": { "type": "number", "description": "Unassigned Total" },
+        "asR": { "type": "number", "description": "Assigned Unread" },
+        "asT": { "type": "number", "description": "Assigned Total" },
+        "yeT": { "type": "number", "description": "Yesterday Total" },
+        "yeR": { "type": "number", "description": "Yesterday Responds" },
+        "s7T": { "type": "number", "description": "Last 7 Days Total" },
+        "s7R": { "type": "number", "description": "Last 7 Days Responds" }
+      },
+      "required": ["date"]
+    }
+  },
+  "firestore": {
+    "/users/{uid}": { "schema": "User", "description": "User profiles and hierarchical roles" },
+    "/performance/{perfId}": { "schema": "Performance", "description": "Daily performance records" },
+    "/tasks/{taskId}": { "schema": "Task", "description": "Hierarchical task assignments" },
+    "/chatFlows/{flowId}": { "schema": "ChatFlow", "description": "Daily chat flow statistics" }
+  }
+}
